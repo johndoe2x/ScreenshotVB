@@ -58,6 +58,8 @@ Public Class PreviewForm
     Private _colorSwatch As Panel
     Private _toolBtns As New Dictionary(Of DrawTool, Button)
     Private _btnPin As Button
+    Private _pathTextBox As TextBox
+    Private _btnCopyPath As Button
 
     Private ReadOnly ACTIVE_CLR As Color = Color.FromArgb(0, 122, 204)
     Private ReadOnly INACTIVE_CLR As Color = Color.FromArgb(58, 58, 58)
@@ -94,10 +96,11 @@ Public Class PreviewForm
         scale = Math.Min(scale, 1.0)
         Dim imgW = Math.Max(780, CInt(bmp.Width * scale))
         Dim imgH = Math.Max(200, CInt(bmp.Height * scale))
-        Me.ClientSize = New Size(imgW, imgH + 52)
+        Me.ClientSize = New Size(imgW, imgH + 52 + 32)
 
-        BuildUI()
         AutoSaveToTemp()
+        BuildUI()
+        If _pathTextBox IsNot Nothing Then _pathTextBox.Text = _tempPath
     End Sub
 
     Private Sub BuildUI()
@@ -232,6 +235,56 @@ Public Class PreviewForm
         AddHandler _canvas.MouseMove, AddressOf Canvas_MouseMove
         AddHandler _canvas.MouseUp, AddressOf Canvas_MouseUp
 
+        ' ── Bottom status bar: file path + copy button ────────────────────
+        Dim statusBar As New Panel() With {
+            .Dock = DockStyle.Bottom, .Height = 32, .BackColor = TOOLBAR_CLR
+        }
+        statusBar.Controls.Add(New Panel() With {
+            .Dock = DockStyle.Top, .Height = 1, .BackColor = Color.FromArgb(55, 55, 55)
+        })
+
+        Dim pathLabel As New Label() With {
+            .Text = "Path:", .Font = New Font("Segoe UI", 9),
+            .ForeColor = Color.FromArgb(160, 160, 160), .BackColor = Color.Transparent,
+            .AutoSize = False, .Size = New Size(38, 22),
+            .Location = New Point(8, 6), .TextAlign = ContentAlignment.MiddleLeft
+        }
+
+        _pathTextBox = New TextBox() With {
+            .ReadOnly = True, .BorderStyle = BorderStyle.FixedSingle,
+            .Font = New Font("Consolas", 9), .ForeColor = Color.FromArgb(220, 220, 220),
+            .BackColor = Color.FromArgb(40, 40, 42),
+            .Text = _tempPath,
+            .Location = New Point(48, 6),
+            .Size = New Size(200, 22)
+        }
+        AddHandler _pathTextBox.Click, Sub(s, e) _pathTextBox.SelectAll()
+
+        _btnCopyPath = New Button() With {
+            .Text = "Copy", .Font = New Font("Segoe UI", 8, FontStyle.Bold),
+            .FlatStyle = FlatStyle.Flat, .ForeColor = Color.White,
+            .BackColor = ACTIVE_CLR, .Size = New Size(60, 22),
+            .Location = New Point(60, 6),
+            .Cursor = Cursors.Hand
+        }
+        _btnCopyPath.FlatAppearance.BorderColor = Color.FromArgb(0, 90, 158)
+        _btnCopyPath.FlatAppearance.MouseOverBackColor = Color.FromArgb(20, 142, 224)
+        AddHandler _btnCopyPath.Click, AddressOf BtnCopyPath_Click
+        tips.SetToolTip(_btnCopyPath, "Copy file path to clipboard")
+
+        statusBar.Controls.Add(pathLabel)
+        statusBar.Controls.Add(_pathTextBox)
+        statusBar.Controls.Add(_btnCopyPath)
+
+        ' Layout the path textbox + copy button to fill the status bar width
+        AddHandler statusBar.Resize, Sub(s, e2)
+                                         Dim w = statusBar.ClientSize.Width
+                                         If w < 100 Then Return
+                                         _btnCopyPath.Location = New Point(w - _btnCopyPath.Width - 8, 6)
+                                         _pathTextBox.Size = New Size(_btnCopyPath.Left - _pathTextBox.Left - 6, 22)
+                                     End Sub
+
+        Me.Controls.Add(statusBar)
         Me.Controls.Add(toolbar)
         Me.Controls.Add(_canvas)
     End Sub
@@ -707,6 +760,26 @@ Public Class PreviewForm
         Dim t As New Timer() With {.Interval = 1500}
         AddHandler t.Tick, Sub()
                                btn.Text = orig : btn.BackColor = INACTIVE_CLR
+                               t.Stop() : t.Dispose()
+                           End Sub
+        t.Start()
+    End Sub
+
+    Private Sub BtnCopyPath_Click(sender As Object, e As EventArgs)
+        Dim pathToCopy = If(_pathTextBox IsNot Nothing AndAlso Not String.IsNullOrEmpty(_pathTextBox.Text),
+                            _pathTextBox.Text, _tempPath)
+        If String.IsNullOrEmpty(pathToCopy) Then Return
+        Try
+            Clipboard.SetText(pathToCopy)
+        Catch
+            Try : Clipboard.SetText(pathToCopy) : Catch : End Try
+        End Try
+        _btnCopyPath.Text = "Copied!"
+        _btnCopyPath.BackColor = Color.FromArgb(35, 110, 35)
+        Dim t As New Timer() With {.Interval = 1500}
+        AddHandler t.Tick, Sub()
+                               _btnCopyPath.Text = "Copy"
+                               _btnCopyPath.BackColor = ACTIVE_CLR
                                t.Stop() : t.Dispose()
                            End Sub
         t.Start()

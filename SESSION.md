@@ -79,3 +79,68 @@
   - Delay capture (countdown)
   - Window snap (click a window to capture it)
   - Recent screenshots in tray menu
+
+---
+
+## 2026-05-05
+
+### What was done
+
+- **Added file path display + Copy button to the preview window**
+  - User wanted a visible way to grab the auto-saved screenshot path (the `%LocalAppData%\Temp\ScreenshotApp\screenshot_*.png` file) without opening the folder
+  - Added a 32px-tall **status bar docked at the bottom** of `PreviewForm` with:
+    - `Label` "Path:"
+    - Read-only `TextBox` (`_pathTextBox`) showing `_tempPath` in Consolas 9pt
+    - "Copy" `Button` (`_btnCopyPath`) — bold white text on the active blue (`ACTIVE_CLR = 0,122,204`)
+  - Click textbox → `SelectAll()` for easy manual copy
+  - Click "Copy" → `Clipboard.SetText(_pathTextBox.Text)`, button flashes green "Copied!" for 1.5s
+  - Reordered constructor: `AutoSaveToTemp()` now runs **before** `BuildUI()` so `_tempPath` exists when the textbox is created
+  - Form `ClientSize` height grew by 32px to fit the status bar (`imgH + 52 + 32`)
+
+- **Fixed: copy button was being hidden behind the textbox**
+  - First attempt used `Anchor = Top|Left|Right` on the textbox and `Top|Right` on the button
+  - Bug: when children are added to a panel before the panel itself is sized by `Dock=Bottom`, anchor offsets are computed against the panel's *default* size, not its real width — the textbox over-stretched and covered the button
+  - Fix: dropped the anchors, used an explicit `statusBar.Resize` handler that recomputes `_btnCopyPath.Location` and `_pathTextBox.Size` from `statusBar.ClientSize.Width`. Reliable across all initial widths and live resizes.
+
+- **Iteration on button style**
+  - First: text "Copy Path" (90px wide) — worked but visually heavy
+  - Second: tried compact 28px icon-only button using `ICO_COPY` (Segoe MDL2 Assets) — too subtle, contributed to user thinking the button was missing
+  - Final: 60px bold white-on-blue "Copy" button — clearly visible, matches the blue accent used for active toolbar tools
+
+### Files changed
+
+- `PreviewForm.vb`
+  - Added `_pathTextBox`, `_btnCopyPath` fields
+  - Added bottom status bar block in `BuildUI()` with `statusBar.Resize` layout handler
+  - Added `BtnCopyPath_Click` handler (copies textbox text, green flash, reverts to blue)
+  - Constructor: swapped `BuildUI()` / `AutoSaveToTemp()` order; `ClientSize` height +32
+
+### Build / publish notes
+
+- `dotnet publish -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true`
+- One publish failed with `UnauthorizedAccessException` because the running tray app held `ScreenshotVB.exe` locked — killed the process (`Stop-Process -Id <pid> -Force`) and republished cleanly
+- Final exe: `bin\Release\net10.0-windows\win-x64\publish\ScreenshotVB.exe` (~393 KB, framework-dependent, requires .NET 10 runtime)
+
+### Current State
+
+- All V2 features still working
+- New: bottom status bar in preview window with path textbox + blue Copy button
+- No commits made this session — code changes are local only
+
+### Next Steps
+
+- User to relaunch the new exe and confirm the Copy button works as expected
+- (If needed) commit the path/copy feature and tag a v2.1 release
+- V2 remaining roadmap (TODOLIST.md): blur, delay capture, window snap, recent screenshots in tray menu
+
+---
+
+## 2026-11-29
+
+- **New: F10 = full-screen screenshot saved straight to `C:\Users\SHAAN\Pictures\screenshots`**
+  - Captures all monitors (virtual screen), no preview window
+  - File name `Screenshot_yyyy-MM-dd_HH-mm-ss-fff.png`; folder is created if missing
+  - Tray balloon shows "Screenshot saved" + file name (or the error)
+  - Tray menu: "Full screen to folder (F10)" and "Open screenshots folder"
+  - Ctrl+E region capture unchanged
+  - Republished to bin/Release/net10.0-windows/win-x64/publish
