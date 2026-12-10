@@ -194,3 +194,22 @@
   - Tray menu: "Full screen to folder (F10)" and "Open screenshots folder"
   - Ctrl+E region capture unchanged
   - Republished to bin/Release/net10.0-windows/win-x64/publish
+
+---
+
+## 2026-12-10
+
+- **Pushed the F10 update to GitHub** (`635c3bc`, merge `c5cfc56`)
+  - This PC was 2 commits behind (27 Aug footer rewrite, done on another machine) — merged, not reset
+  - `PreviewForm.vb` conflict: kept GitHub's Aug `BuildFooter` version (same path + Copy feature, cleaner, already in README); local May version dropped
+  - Session log entries kept from both sides, in date order
+  - Also committed `ScreenshotVB.sln`, `MainForm.resx`, `SelectorForm.resx`, `My Project/Application.myapp`, new `app.ico`
+  - Left untracked on purpose: `app - Copy.ico`, `app2.ico`, `screenshot - Copy.ico`
+- **Release v2.1.0 "F10 full-screen capture"** — now Latest; exe built fresh from the merged code
+  - Built to a separate folder (`-o`) so the running tray app was not killed
+- **Note:** the local `bin/Release/.../publish/ScreenshotVB.exe` is still the 29 Nov build (old May footer). Close the app and republish to match GitHub.
+
+### Next Steps
+
+- Republish the local exe when the app can be closed
+- V2 roadmap unchanged: blur/redact, delay capture, window snap, recent screenshots in tray menu
